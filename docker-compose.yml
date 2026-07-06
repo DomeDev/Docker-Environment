@@ -1,0 +1,43 @@
+version: '3.7'
+
+services:
+  web:
+    build:
+      context: web
+    container_name: projectName_web
+    ports:
+      - "80:80"
+      - "3333:3306"
+      - "22:22"
+      - "8888:8888"
+      - "9999:9999"
+      - "9998:9998"
+    networks:
+      default:
+        aliases:
+          - projectName.localhost
+    volumes:
+      - ./config/apache2/vhost.conf:/etc/apache2/sites-available/000-default.conf:cached
+      - ./config/php/generic.ini:/usr/local/etc/php/conf.d/001-generic.ini:cached
+      - ../:/var/www/html:cached
+
+  db:
+    image: mariadb:10.11.13
+    container_name: projectName_db
+   # command: --default-authentication-plugin=mysql_native_password
+    networks:
+      default:
+        aliases:
+          - projectName-db
+    ports:
+      - 3306:3306
+    environment:
+      MARIADB_DATABASE: projectName_db
+      MARIADB_ROOT_PASSWORD: root
+      MARIADB_PASSWORD: root
+      MARIADB_AUTO_UPGRADE: mariadb-upgrade
+      TZ: Europe/Berlin
+
+volumes:
+  mysql:
+

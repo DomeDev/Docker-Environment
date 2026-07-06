@@ -1,0 +1,111 @@
+#!/bin/bash
+
+BASE_DIR=$(dirname "$0")
+WEB_CONTAINER="projectName"
+DOCKER_COMPOSE="docker-compose -p $WEB_CONTAINER -f $BASE_DIR/docker-compose.yml"
+
+RED='\033[0;31m'
+NC='\033[0m'
+
+
+dev_help() {
+  echo ""
+  echo "	dev/dev [command] "
+  echo ""
+  echo "Available commands:"
+  echo "  up  			Start the containers"
+  echo "  down  		Stop the containers"
+  echo "  rebuild 	 	Rebuild the containers"
+  echo "  bash  		Open a bash shell in the web container"
+  echo "  rabbit 		Open a bash shell in the rabbitmq container"
+  echo "  rabbitAdmin		Create a rabbitmq user and vhost"
+  echo "  chmod  		Set permissions for the project files"
+  echo "  chown  		Set ownership for the project files"
+}
+
+dev_up () {
+  $DOCKER_COMPOSE up -d;
+}
+
+dev_down () {
+  $DOCKER_COMPOSE down;
+}
+
+dev_rebuild() {
+  $DOCKER_COMPOSE build;
+  $DOCKER_COMPOSE up -d --force-recreate;
+}
+
+dev_bash () {
+  docker exec -it ${WEB_CONTAINER}_web bash;
+}
+
+dev_rabbit () {
+  docker exec -it ${WEB_CONTAINER}_rabbitmq bash;
+}
+
+dev_rabbitAdmin(){
+  docker exec -it ${WEB_CONTAINER}_rabbitmq bash -c 'rabbitmqctl add_user tester tester;
+                                                     rabbitmqctl clear_password tester;
+                                                     rabbitmqctl set_user_tags tester administrator;
+                                                     rabbitmqctl add_vhost testhost;
+                                                     rabbitmqctl set_permissions -p testhost tester ".*" ".*" ".*";
+                                                     rabbitmqctl change_password tester tester; ';
+}
+
+#_deploy() {
+#  $DOCKER_COMPOSE exec $WEB_CONTAINER bash -c "cd /var/www/html/dev/deployment && ./vendor/deployer/deployer/bin/dep $@";
+#}
+#
+#dev_dep () {
+#  "_deploy" "$@"
+#}
+#
+#dev_deploy () {
+#  "_deploy" "deploy $@"
+#}
+#
+#dev_deploy_unlock () {
+#  "_deploy" "deploy:unlock $@"
+#}
+
+dev_chmod () {
+  chmod -R 777 dev/docker/data/mysql;
+  chmod -R 777 dev/docker/log;
+  chmod 777 ./;
+  chmod 777 config/jwt;
+  chmod 600 config/jwt/private.pem
+  chmod 600 config/jwt/public.pem
+  chmod 777 custom/plugins;
+  chmod 777 custom/static-plugins;
+  chmod 777 public;
+  chmod 777 public/recovery/install/data;
+  chmod 777 var/cache;
+  chmod 777 var/log;
+}
+
+dev_chown () {
+  chown -R www-data:www-data src;
+  chown -R www-data:www-data vendor;
+  chown -R www-data:www-data var;
+  chown -R www-data:www-data public;
+  chown -R www-data:www-data config/jwt/*.pem;
+  docker exec -it ${WEB_CONTAINER}_web bash -c "chown -R 1000:1000 custom/"
+}
+
+dev_get () {
+  docker cp $WEB_CONTAINER:/var/www/html/. .
+}
+
+function_exists() {
+    declare -f -F $1 > /dev/null
+    return $?
+}
+
+if function_exists "dev_$1"
+  then
+    "dev_$1" "${@:2}";
+  else
+    echo -e "${RED} Task not found ${NC}";
+	  "dev_help"
+fi
